@@ -58,7 +58,8 @@ func TestObservabilityCoexistsWithWebSocketOriginPolicy(t *testing.T) {
 			AccessControlAllowOrigin: badoption.Listable[string]{"https://dashboard.example.com"},
 		},
 		nil,
-		authenticateObservability("secret", http.StripPrefix("/observability/v1", target)),
+		authenticateObservability(http.StripPrefix("/observability/v1", target), "secret"),
+		nil,
 	)
 
 	// Observability prefix still enforces Bearer auth under full CORS+webBridge chain.
