@@ -98,6 +98,16 @@ For extended features
 
 - Providers: [中文](https://ref1nd.github.io/sing-box-docs/zh-Hans/docs/configuration/provider/), [English](https://ref1nd.github.io/sing-box-docs/en/docs/configuration/provider/)
 
+## Clash API: Skip fake IP in DNS queries / 跳过 Fake IP
+
+`GET /dns/query?name=example.com&type=A&skip-fake-ip=true` skips DNS routing rules that select a fake-IP server. Other rules still apply. If the explicitly selected or final DNS server is fake-IP, the query fails rather than returning a fake address.
+
+`skip-fake-ip` is an optional boolean. Omitting it or setting it to `false` preserves normal behavior; invalid values return HTTP 400. When enabled, successful responses include `"SkipFakeIP": true`. Clients should check for this field because older versions ignore unknown parameters. This is a fork-specific extension, not a standard Clash API parameter. The resolved address may differ from the address used by a remote proxy server.
+
+上述请求会跳过选择 Fake IP 服务器的 DNS 路由规则，其他规则仍然生效。如果显式指定或最终兜底的 DNS 服务器为 Fake IP，查询将失败，而不是返回假地址。
+
+`skip-fake-ip` 是可选布尔参数。省略或设为 `false` 则保持原有行为，非法值返回 HTTP 400。启用后，成功响应包含 `"SkipFakeIP": true`。旧版本会忽略未知参数，客户端应检查该字段。这是本 fork 的扩展，不是标准 Clash API 参数。解析地址可能与远端代理服务器实际使用的地址不同。
+
 ## License
 
 ```
