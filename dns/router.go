@@ -1289,7 +1289,7 @@ func (r *Router) exchangeLegacy(ctx context.Context, exchangeCtx *dnsExchangeCon
 	for {
 		dnsCtx := adapter.OverrideContext(ctx)
 		dnsOptions := options
-		transport, rule, ruleIndex = r.matchDNS(ctx, exchangeCtx.rules, true, ruleIndex, isAddressQuery(message), &dnsOptions)
+		transport, rule, ruleIndex = r.matchDNS(ctx, exchangeCtx.rules, !options.SkipFakeIP, ruleIndex, isAddressQuery(message), &dnsOptions)
 		if rule != nil {
 			switch action := rule.Action().(type) {
 			case *R.RuleActionReject:
@@ -1341,7 +1341,7 @@ func (r *Router) Exchange(ctx context.Context, message *mDNS.Msg, options adapte
 		transport = options.Transport
 		response, err = r.client.Exchange(ctx, transport, message, r.finalizeExchangeOptions(options), nil)
 	} else if !exchangeCtx.legacyDNSMode {
-		exchangeResult := r.exchangeWithRules(ctx, exchangeCtx.rules, message, options, true)
+		exchangeResult := r.exchangeWithRules(ctx, exchangeCtx.rules, message, options, !options.SkipFakeIP)
 		response, transport, err = exchangeResult.response, exchangeResult.transport, exchangeResult.err
 		if err != nil && exchangeResult.rejectAction == nil {
 			r.logger.ErrorContext(ctx, E.Cause(err, "exchange failed for ", FormatQuestion(message.Question[0].String())))
@@ -1371,7 +1371,7 @@ func (r *Router) ExchangeAsync(ctx context.Context, message *mDNS.Msg, options a
 			r.finishExchangeAsync(message, options, transport, response, exchangeErr, callback)
 		})
 	} else if !exchangeCtx.legacyDNSMode {
-		r.exchangeWithRulesAsync(ctx, exchangeCtx.rules, message, options, true, func(result exchangeWithRulesResult) {
+		r.exchangeWithRulesAsync(ctx, exchangeCtx.rules, message, options, !options.SkipFakeIP, func(result exchangeWithRulesResult) {
 			if result.err != nil && result.rejectAction == nil {
 				r.logger.ErrorContext(ctx, E.Cause(result.err, "exchange failed for ", FormatQuestion(message.Question[0].String())))
 			}
