@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package daemon.tailscale_serve;
+option go_package = "github.com/sagernet/sing-box/daemon";
+
+import "google/protobuf/empty.proto";
+
+service TailscaleServeService {
+  rpc ListTailscaleServe(ListTailscaleServeRequest) returns (ListTailscaleServeResponse) {}
+  rpc SetTailscaleServe(SetTailscaleServeRequest) returns (google.protobuf.Empty) {}
+  rpc RemoveTailscaleServe(RemoveTailscaleServeRequest) returns (google.protobuf.Empty) {}
+}
+
+message TailscaleServeRule {
+  enum Mode {
+    UNSPECIFIED = 0;
+    HTTP = 1;
+    HTTPS = 2;
+    TCP = 3;
+    TLS_TERMINATED_TCP = 4;
+  }
+  Mode mode = 1;
+  uint32 port = 2;
+  string path = 3;
+  string target = 4;
+}
+
+message ListTailscaleServeRequest {
+  string endpointTag = 1;
+}
+
+message ListTailscaleServeResponse {
+  repeated TailscaleServeRule rules = 1;
+}
+
+message SetTailscaleServeRequest {
+  string endpointTag = 1;
+  TailscaleServeRule rule = 2;
+}
+
+message RemoveTailscaleServeRequest {
+  string endpointTag = 1;
+  uint32 port = 2;
+  // An empty path removes the whole listener.
+  string path = 3;
+}
