@@ -50,6 +50,7 @@ icon: material/new-box
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false,
+  "serve": [],
   "taildrop_directory": "",
   "on_demand": false,
   "inner_domain_resolver": "", // or {}
@@ -255,6 +256,35 @@ Relative paths are resolved against the working directory, as [state_directory](
 is.
 
 `Taildrop` is used by default.
+
+#### serve
+
+Publish services to the tailnet using this node's Tailscale name. Each entry selects one listening mode.
+Use `http` or `https` with a backend `proxy` URL and an optional mount `path` (default `/`).
+Use `tcp` or `tls_terminated_tcp` with a `forward` address. Use a loopback address for the backend. Serve follows the endpoint dial settings.
+For example, with a remote SOCKS detour, `127.0.0.1` refers to the SOCKS server’s loopback address. The native h2c transport is an exception: gRPC requests
+received over HTTP/2 and forwarded to a cleartext HTTP/2 backend use the node’s local network. HTTPS and TLS termination
+require a certificate for the node's Tailscale name.
+
+```json
+"serve": [
+  { "https": 443, "path": "/app", "proxy": "http://127.0.0.1:3000" },
+  { "https": 443, "path": "/metrics", "proxy": "http://127.0.0.1:9090" },
+  { "tcp": 2222, "forward": "127.0.0.1:22" }
+]
+```
+
+On startup, after the node is ready, the endpoint restores the listed entries to the specified values in the current Tailscale profile. Other paths and ports are preserved. An empty or omitted list leaves the stored configuration intact. A port with a conflicting protocol must be freed before the startup settings can be applied.
+
+The API can change or remove any rule during operation. Changes persist in `state_directory`. A rule still listed in the file is restored on the next endpoint startup. To permanently remove it, remove it from the file and delete the stored rule via the API.
+
+```bash
+sing-box api tailscale serve list --endpoint ts-ep
+sing-box api tailscale serve set --endpoint ts-ep --https 443 --path /test http://127.0.0.1:8000
+sing-box api tailscale serve remove --endpoint ts-ep 443 --path /test
+```
+
+Omitting `--path` on removal deletes the entire port, including all its web paths.
 
 #### on_demand
 

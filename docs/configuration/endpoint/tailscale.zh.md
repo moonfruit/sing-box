@@ -50,6 +50,7 @@ icon: material/new-box
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false,
+  "serve": [],
   "taildrop_directory": "",
   "on_demand": false,
   "inner_domain_resolver": "", // 或 {}
@@ -253,6 +254,35 @@ UDP NAT 过期时间。
 相对路径基于工作目录解析，与 [state_directory](#state_directory) 相同。
 
 默认使用 `Taildrop`。
+
+#### serve
+
+使用节点的 Tailscale 域名向 tailnet 提供服务。每条规则选择一种监听模式。
+`http` 或 `https` 配合后端 URL `proxy` 和挂载路径 `path`（默认 `/`）使用；
+`tcp` 或 `tls_terminated_tcp` 配合转发地址 `forward` 使用。
+后端地址须填写回环地址。Serve 沿用 endpoint 的拨号配置。例如，若 `detour` 指向远程 SOCKS 代理，`127.0.0.1` 指该代理的回环地址。
+当前依赖有一个例外：通过 HTTP/2 收到 gRPC 请求并转发到明文 h2c 后端时，连接使用节点本机的网络。
+HTTPS 和 TLS 终止需要节点 Tailscale 域名的证书。
+
+```json
+"serve": [
+  { "https": 443, "path": "/app", "proxy": "http://127.0.0.1:3000" },
+  { "https": 443, "path": "/metrics", "proxy": "http://127.0.0.1:9090" },
+  { "tcp": 2222, "forward": "127.0.0.1:22" }
+]
+```
+
+每次 endpoint 启动并就绪后，会在当前 Tailscale profile 中补齐这些规则，并将已有规则校准为指定值。其他端口和路径继续保留。省略 `serve` 或设为 `[]` 时沿用已保存的全部规则。若端口已被其他协议占用，须先解除冲突才能应用这批启动设置。
+
+运行期间可以通过 API 修改或删除任意规则，修改会保存在 `state_directory` 中。配置文件仍列出的规则会在下次 endpoint 启动时恢复。要永久下线此类服务，请从配置文件移除条目，并通过 API 删除已保存的规则。
+
+```bash
+sing-box api tailscale serve list --endpoint ts-ep
+sing-box api tailscale serve set --endpoint ts-ep --https 443 --path /test http://127.0.0.1:8000
+sing-box api tailscale serve remove --endpoint ts-ep 443 --path /test
+```
+
+删除时省略 `--path` 会删除整个端口及其所有 Web 路径。
 
 #### on_demand
 
