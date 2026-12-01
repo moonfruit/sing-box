@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"time"
+
+	"github.com/sagernet/sing-box/option"
 )
 
 type TailscaleEndpoint interface {
@@ -19,6 +21,12 @@ type TailscaleEndpoint interface {
 	OpenTaildropFile(fileName string) (io.ReadCloser, int64, error)
 	DeleteTaildropFile(fileName string) error
 	CancelTaildropReceiving(senderID string, fileName string) error
+}
+
+type TailscaleServeEndpoint interface {
+	ListTailscaleServe(context.Context) ([]option.TailscaleServeRule, error)
+	SetTailscaleServe(context.Context, option.TailscaleServeRule) error
+	RemoveTailscaleServe(ctx context.Context, port uint16, path string) error
 }
 
 type TaildropInbox struct {
