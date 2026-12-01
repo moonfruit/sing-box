@@ -6157,6 +6157,12 @@
                 }
               ]
             },
+            "serve": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TailscaleServeRule"
+              }
+            },
             "taildrop_directory": {
               "type": "string"
             },
@@ -21405,6 +21411,41 @@
           "type": "string"
         },
         "public_key": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "TailscaleServeRule": {
+      "type": "object",
+      "properties": {
+        "http": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "https": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "tcp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "tls_terminated_tcp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "path": {
+          "type": "string"
+        },
+        "proxy": {
+          "type": "string"
+        },
+        "forward": {
           "type": "string"
         }
       },
