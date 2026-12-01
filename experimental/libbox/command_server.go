@@ -101,9 +101,11 @@ func newCommandServer(ctx context.Context, handler commandHandler, options ...gr
 	}
 	server.grpcServer = grpc.NewServer(append(serverOptions, options...)...)
 	daemon.RegisterStartedServiceServer(server.grpcServer, server.StartedService)
+	daemon.RegisterTailscaleServeServiceServer(server.grpcServer, server.StartedService)
 	daemon.RegisterManagedServiceServer(server.grpcServer, server.managedService)
 	healthServer := health.NewServer()
 	healthServer.SetServingStatus(daemon.StartedService_ServiceDesc.ServiceName, grpc_health_v1.HealthCheckResponse_SERVING)
+	healthServer.SetServingStatus(daemon.TailscaleServeService_ServiceDesc.ServiceName, grpc_health_v1.HealthCheckResponse_SERVING)
 	healthServer.SetServingStatus(daemon.ManagedService_ServiceDesc.ServiceName, grpc_health_v1.HealthCheckResponse_SERVING)
 	grpc_health_v1.RegisterHealthServer(server.grpcServer, healthServer)
 	return server

@@ -97,6 +97,7 @@ TCP Keep alive options.
 For extended features
 
 - Providers: [中文](https://ref1nd.github.io/sing-box-docs/zh-Hans/docs/configuration/provider/), [English](https://ref1nd.github.io/sing-box-docs/en/docs/configuration/provider/)
+- Tailscale Serve: [中文](docs/tailscale-serve.zh.md), [English](docs/tailscale-serve.md)
 
 ## Clash API: DNS query extension / DNS 查询扩展
 

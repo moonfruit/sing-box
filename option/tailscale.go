@@ -36,8 +36,19 @@ type TailscaleEndpointOptions struct {
 	SystemInterfaceMTU         uint32                     `json:"system_interface_mtu,omitempty"`
 	UDPTimeout                 UDPTimeoutCompat           `json:"udp_timeout,omitempty"`
 	SSHServer                  *TailscaleSSHServerOptions `json:"ssh_server,omitempty"`
+	Serve                      []TailscaleServeRule       `json:"serve,omitempty"`
 	TaildropDirectory          string                     `json:"taildrop_directory,omitempty"`
 	OnDemand                   bool                       `json:"on_demand,omitempty"`
+}
+
+type TailscaleServeRule struct {
+	HTTP             uint16 `json:"http,omitempty"`
+	HTTPS            uint16 `json:"https,omitempty"`
+	TCP              uint16 `json:"tcp,omitempty"`
+	TLSTerminatedTCP uint16 `json:"tls_terminated_tcp,omitempty"`
+	Path             string `json:"path,omitempty"`
+	Proxy            string `json:"proxy,omitempty"`
+	Forward          string `json:"forward,omitempty"`
 }
 
 func (o *TailscaleEndpointOptions) TakeInnerDomainResolverOptions() *DomainResolveOptions {
