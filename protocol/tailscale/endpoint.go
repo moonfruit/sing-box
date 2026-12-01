@@ -83,6 +83,11 @@ type Endpoint struct {
 	onDemandCtrl         *endpoint.OnDemandController
 	exitNode             string
 	sshOptions           *option.TailscaleSSHServerOptions
+	serveControlURL      string
+	serveRules           []option.TailscaleServeRule
+	serveAccess          sync.Mutex
+	serveInitialized     map[serveProfile]bool
+	serveActive          atomic.Pointer[serveTable]
 	client               *tailscale.Client
 	deviceOptions        device.Options
 	device               device.Device
@@ -124,6 +129,10 @@ type tailscaleResumeAttempt struct {
 
 func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.TailscaleEndpointOptions) (adapter.Endpoint, error) {
 	if err := options.TCPCongestionControl.Validate(); err != nil {
+		return nil, err
+	}
+	serveRules, err := prepareServeRules(options.Serve)
+	if err != nil {
 		return nil, err
 	}
 	stateDirectory := filemanager.BasePath(ctx, os.ExpandEnv(cmp.Or(options.StateDirectory, "tailscale")))
@@ -253,6 +262,9 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 		onDemand:          options.OnDemand,
 		exitNode:          options.ExitNode,
 		sshOptions:        options.SSHServer,
+		serveControlURL:   options.ControlURL,
+		serveRules:        serveRules,
+		serveInitialized:  make(map[serveProfile]bool),
 		client:            client,
 		taildrop:          newTaildropManager(ctx, logger, tag, taildropDirectory, platformInterface),
 		resolvers:         make(map[*tailscale.Resolver]*resolverTransport),
@@ -506,6 +518,9 @@ func (t *Endpoint) start(scope *adapter.Scope) error {
 	t.taildrop.start(t.client)
 	scope.Add(t.taildrop.close)
 	t.started.Store(true)
+	watchGroup.Go(func() {
+		t.watchServe(scope.Context())
+	})
 	t.notifyReadyUpdated()
 	scope.Add(func() error {
 		t.started.Store(false)
@@ -786,7 +801,10 @@ func (t *Endpoint) SetTailscaleExitNode(ctx context.Context, stableID string) er
 func (t *Endpoint) Logout(ctx context.Context) error {
 	t.invalidateResumeState()
 	t.invalidateLocalAddresses()
+	t.serveAccess.Lock()
+	defer t.serveAccess.Unlock()
 	err := t.client.Logout(ctx)
+	t.serveActive.Store(nil)
 	if err != nil {
 		return E.Cause(err, "tailscale logout")
 	}
