@@ -98,6 +98,8 @@ For extended features
 
 - Providers: [中文](https://ref1nd.github.io/sing-box-docs/zh-Hans/docs/configuration/provider/), [English](https://ref1nd.github.io/sing-box-docs/en/docs/configuration/provider/)
 
+- Tailscale Serve: [中文](docs/configuration/endpoint/tailscale.zh.md), [English](docs/configuration/endpoint/tailscale.md)
+
 ## Clash API: Skip fake IP in DNS queries / 跳过 Fake IP
 
 `GET /dns/query?name=example.com&type=A&skip-fake-ip=true` skips DNS routing rules that select a fake-IP server. Other rules still apply. If the explicitly selected or final DNS server is fake-IP, the query fails rather than returning a fake address.

@@ -33,7 +33,14 @@ func flowNetwork(network uint8) string {
 }
 
 func (t *Endpoint) isStackFlow(network uint8, source netip.AddrPort, destination netip.AddrPort) bool {
-	return t.client.LocalService(flowNetwork(network), source, destination) != tailscale.LocalServiceNone
+	if t.client.LocalService(flowNetwork(network), source, destination) != tailscale.LocalServiceNone {
+		return true
+	}
+	if network == uint8(header.TCPProtocolNumber) {
+		rules, _ := t.lookupServe(destination)
+		return len(rules) != 0
+	}
+	return false
 }
 
 func (t *Endpoint) PreMatchFlow(network string, destination netip.Addr) adapter.PreMatchAction {
@@ -83,6 +90,11 @@ func (t *Endpoint) JudgeFlow(network uint8, source netip.AddrPort, destination n
 		return tun.FlowVerdict{Action: tun.ActionReject}
 	default:
 		return tun.FlowVerdict{Action: tun.ActionAccept}
+	}
+	if network == uint8(header.TCPProtocolNumber) {
+		if rules, _ := t.lookupServe(destination); len(rules) != 0 {
+			return tun.FlowVerdict{Action: tun.ActionAccept}
+		}
 	}
 	if t.client.Snapshot().IsLocalAddress(destination.Addr()) {
 		if t.systemInterface {
@@ -174,6 +186,19 @@ func (t *Endpoint) NewConnectionEx(_ context.Context, conn net.Conn, source M.So
 		}
 	}
 	switch service {
+	case tailscale.LocalServiceNone:
+		if rules, host := t.lookupServe(destination.AddrPort()); len(rules) != 0 {
+			err := N.ReportConnHandshakeSuccess(conn, conn)
+			if err != nil {
+				N.CloseOnHandshakeFailure(conn, onClose, E.Cause(err, "report Serve handshake success"))
+				return
+			}
+			if release := t.HoldOnDemandActivity(); release != nil {
+				defer release()
+			}
+			t.serveConnection(log.ContextWithNewID(t.closeCtx), conn, onClose, rules, host)
+			return
+		}
 	case tailscale.LocalServiceSSH:
 		t.logger.InfoContext(ctx, "inbound SSH connection from ", source)
 		t.sshServer.HandleConnection(conn, source.AddrPort(), destination.AddrPort())
