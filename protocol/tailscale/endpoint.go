@@ -114,9 +114,12 @@ type Endpoint struct {
 	relayServerPort            *uint16
 	relayServerStaticEndpoints []netip.AddrPort
 
-	sshServerInstance *tailssh.Server
-	sshServerOptions  *option.TailscaleSSHServerOptions
-	taildrop          *taildropManager
+	sshServerInstance  *tailssh.Server
+	sshServerOptions   *option.TailscaleSSHServerOptions
+	serveAccess        sync.Mutex
+	serveRules         []option.TailscaleServeRule
+	serveInitialized   bool
+	taildrop           *taildropManager
 	localBackend       atomic.Pointer[ipnlocal.LocalBackend]
 	onDemand           bool
 	onDemandCtrl       *endpoint.OnDemandController
@@ -150,6 +153,10 @@ type Endpoint struct {
 
 func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.TailscaleEndpointOptions) (adapter.Endpoint, error) {
 	if err := options.TCPCongestionControl.Validate(); err != nil {
+		return nil, err
+	}
+	serveRules, err := prepareServeRules(options.Serve)
+	if err != nil {
 		return nil, err
 	}
 	stateDirectory := options.StateDirectory
@@ -252,6 +259,7 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 		relayServerPort:            options.RelayServerPort,
 		relayServerStaticEndpoints: options.RelayServerStaticEndpoints,
 		sshServerOptions:           options.SSHServer,
+		serveRules:                 serveRules,
 		taildrop:                   newTaildropManager(ctx, logger, tag, taildropDirectory, platformInterface),
 		systemInterface:            options.SystemInterface,
 		systemInterfaceGSO:         gso,
@@ -710,6 +718,7 @@ func (t *Endpoint) watchState(ctx context.Context) {
 	localBackend := t.server.ExportLocalBackend()
 	var reportedAuthURL string
 	exitNodePending := t.exitNode != ""
+	servePending := len(t.serveRules) != 0
 	running := false
 	tryApplyExitNode := func() {
 		err := t.applyExitNode()
@@ -741,6 +750,12 @@ func (t *Endpoint) watchState(ctx context.Context) {
 					t.maybeMarkReady()
 				}
 				t.notifyReadyUpdated()
+			}
+			if servePending && (roNotify.State != nil || roNotify.SelfChange != nil) && localBackend.State() == ipn.Running {
+				servePending = false
+				if err := t.withServeConfig(ctx, nil); err != nil {
+					go t.retryInitialServe(ctx, err)
+				}
 			}
 			if roNotify.State == nil && roNotify.BrowseToURL == nil {
 				return true
@@ -916,6 +931,8 @@ func (t *Endpoint) Logout(ctx context.Context) error {
 	if !t.started.Load() {
 		return E.New("Tailscale is not ready yet")
 	}
+	t.serveAccess.Lock()
+	defer t.serveAccess.Unlock()
 	t.invalidateResumeState()
 	err := common.Must1(t.server.LocalClient()).Logout(ctx)
 	if err != nil {
