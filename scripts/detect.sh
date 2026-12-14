@@ -62,6 +62,19 @@ main() {
   local should; should=$(decide_build "$base" "$cur_base" "$branch_sha" "$prev_sha" "${FORCE:-false}")
   local target; target=$(next_target "$base" "${existing[@]}")
 
+  # /ship 在工作流中单独放行。常规检测只保护当前目标的审查分支，旧版本不阻塞新版。
+  if [[ "$should" == true ]]; then
+    local review_url
+    review_url=$(gh api "repos/${GITHUB_REPOSITORY:?}/pulls" --method GET -f state=open \
+      -f "head=${GITHUB_REPOSITORY%/*}:auto/resolve-${target}" -f "base=base/${target}" \
+      --jq '.[0].html_url // empty') || die "无法查询 ${target} 的审查 PR"
+    if [[ -n "$review_url" ]]; then
+      should=false
+      log "${target} 已有待审查的 PR，跳过本次发布：${review_url}"
+      summary "${target} 已有[待审查的 PR](${review_url})，跳过本次发布。"
+    fi
+  fi
+
   log "基点 ${cur_base} → ${base}；目标 ${target}；构建 ${should}"
   emit should_build "$should"
   emit base         "$base"

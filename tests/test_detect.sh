@@ -30,3 +30,41 @@ assert_eq "$(decide_build v1.0-reF1nd v1.0-reF1nd aaa '' false)"  true  "基点�
 assert_eq "$(decide_build v1.0-reF1nd v1.0-reF1nd bbb aaa false)" true  "patch 栈变了 → 构建"
 assert_eq "$(decide_build v1.0-reF1nd v1.0-reF1nd aaa aaa false)" false "毫无变化 → 跳过"
 assert_eq "$(decide_build v1.0-reF1nd v1.0-reF1nd aaa aaa true)"  true  "force → 构建"
+
+# 使用真实的 git 历史和 step 输出，验证 prepare 实际收到的开关。
+. "$HERE/fixture.sh"
+d=$(mktemp -d)
+make_fixture "$d" conflict
+detect_release() (
+  cd "$d" || exit 1
+  export GITHUB_REPOSITORY=example/sing-box GITHUB_OUTPUT="$d/output" GITHUB_STEP_SUMMARY="$d/summary"
+  : > "$GITHUB_OUTPUT"
+  : > "$GITHUB_STEP_SUMMARY"
+  BASE_TAG=${1:-v1.1-reF1nd} bash "$HERE/../scripts/detect.sh" || exit 1
+  cat "$GITHUB_OUTPUT"
+)
+
+open_prs='[
+  {"state":"open","head":"example:auto/resolve-v1.0-reF1nd-moonfruit","base":"base/v1.0-reF1nd-moonfruit","html_url":"https://github.com/example/sing-box/pull/21"},
+  {"state":"open","head":"example:auto/resolve-v1.1-reF1nd-moonfruit","base":"base/v1.1-reF1nd-moonfruit","html_url":"https://github.com/example/sing-box/pull/22"}
+]'
+export GH_STUB_PRS="$open_prs"
+assert_contains "$(detect_release)" "should_build=false" "已有同版本审查 PR 时跳过准备和发布"
+assert_contains "$(cat "$d/summary")" "https://github.com/example/sing-box/pull/22" "摘要指向待审查的同版本 PR"
+assert_contains "$(FORCE=true detect_release)" "should_build=false" "强制重建也不覆盖待审查的分支"
+GH_STUB_PRS=$(jq '.[1].base = "main"' <<< "$open_prs")
+assert_contains "$(detect_release)" "should_build=true" "目标分支不同的 PR 不阻止发布"
+GH_STUB_PRS=$(jq '.[1].state = "closed"' <<< "$open_prs")
+assert_contains "$(detect_release)" "should_build=true" "只有旧版本开放、同版本已关闭时继续发布"
+GH_STUB_PRS=$(jq '.[1].head |= sub("^example:"; "other:")' <<< "$open_prs")
+assert_contains "$(detect_release)" "should_build=true" "其他 fork 的同名分支不阻止发布"
+GH_STUB_PRS='[]'
+assert_contains "$(detect_release)" "should_build=true" "没有审查 PR 时继续发布"
+GH_STUB_PRS="$open_prs"
+git -C "$d" tag v1.1-reF1nd-moonfruit v1.1-reF1nd
+assert_contains "$(detect_release)" "should_build=true" "旧修订的审查 PR 不阻止同基点的 .1 版本"
+unset GH_STUB_PRS
+assert_fail "查询审查 PR 失败时中止，避免覆盖已有分支" detect_release
+git -C "$d" tag v1.0-reF1nd-moonfruit moonfruit
+assert_contains "$(detect_release v1.0-reF1nd)" "should_build=false" "没有版本变化时无需查询 PR"
+rm -rf "$d"

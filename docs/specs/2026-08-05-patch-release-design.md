@@ -122,6 +122,9 @@ detect ──► rebase ──► build (matrix ×3) ──► release ──┬
    - `CUR_BASE != BASE`（上游出新版）
    - `moonfruit` 的 tip 不等于最新 moonfruit tag 指向的 commit（本地新增/修改了 patch）
    - `workflow_dispatch` 传入 `force=true`
+5. 准备构建时，查询本仓库中从 `auto/resolve-<TARGET>` 到 `base/<TARGET>` 的开放 PR。
+   如果已有对应的审查 PR，设 `should_build=false` 并在摘要中附上链接，避免重复调用 Pi 和覆盖审查分支。
+   按完整目标 tag 匹配，旧版本和已关闭的 PR 不影响发布。查询失败时中止。此检查也适用于 `force=true`，`/ship` 单独放行。
 
 ### 5.2 rebase
 
@@ -267,7 +270,7 @@ git push -f moonfruit moonfruit
 
 CI 会把这条命令（含实际的 tag 名）直接写在通知与 PR 正文中。此路径保留了 index 中的 stage 1/2/3 三方信息，冲突复杂时优于在 `auto/resolve-*` 分支上手工删标记。
 
-解决后手动 dispatch `release.yml`，detect 会发现基点已匹配，跳过 rebase 直接进入构建。遗留的 `auto/*`、`base/*` 分支与 PR 在下次成功发布时清理。
+自行解决并推送后，先关闭该版本的审查 PR（如有），再手动触发 `release.yml`。此时基点已匹配，CI 会跳过 rebase 直接进入构建。
 
 ## 7. 通知
 

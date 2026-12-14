@@ -74,7 +74,7 @@ git rebase --onto ${new} ${cur} moonfruit
 git push -f origin moonfruit
 \`\`\`
 
-解决后手动 dispatch \`release.yml\` 即可 —— detect 会发现基点已匹配，跳过 rebase。
+自行解决并推送后，请先关闭本 PR，再手动触发 \`release.yml\`。同版本的审查 PR 仍开放时，CI 会跳过发布。
 BODY
 }
 

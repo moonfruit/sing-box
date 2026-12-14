@@ -4,6 +4,26 @@ set -euo pipefail
 case "${1:-}" in
   api)
     case "$2" in
+      repos/example/sing-box/pulls)
+        shift 2
+        [[ "$1 $2" == "--method GET" ]] || exit 1
+        shift 2
+        # 模拟列表接口的筛选，省略条件时返回所有符合其余条件的 PR。
+        prs=${GH_STUB_PRS:?}
+        filter=.
+        while (( $# )); do
+          case "$1" in
+            -f)
+              prs=$(jq --arg key "${2%%=*}" --arg value "${2#*=}" \
+                      'map(select(.[$key] == $value))' <<< "$prs")
+              ;;
+            --jq) filter=$2 ;;
+            *) exit 1 ;;
+          esac
+          shift 2
+        done
+        jq -r "$filter" <<< "$prs"
+        ;;
       # 夹具里混入一个 -reF1nd-moonfruit：它不以 -reF1nd[.N] 结尾，
       # 必须被过滤掉，否则我们自己的发布 tag 会被当成上游基点。
       # 真跑调用方传来的 --jq 过滤条件（而不是自己重新实现一遍），
