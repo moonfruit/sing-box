@@ -887,14 +887,15 @@ func (s *StartedService) buildInitialConnectionState(manager *trafficcontrol.Man
 	var events []*ConnectionEvent
 
 	for _, metadata := range manager.Connections() {
+		conn := buildConnectionProto(metadata)
 		events = append(events, &ConnectionEvent{
 			Type:       ConnectionEventType_CONNECTION_EVENT_NEW,
 			Id:         metadata.ID.String(),
-			Connection: buildConnectionProto(metadata),
+			Connection: conn,
 		})
 		snapshots[metadata.ID] = connectionSnapshot{
-			uplink:   metadata.Upload.Load(),
-			downlink: metadata.Download.Load(),
+			uplink:   conn.UplinkTotal,
+			downlink: conn.DownlinkTotal,
 		}
 	}
 
@@ -917,14 +918,15 @@ func (s *StartedService) applyConnectionEvent(event trafficcontrol.ConnectionEve
 		if _, exists := snapshots[event.ID]; exists {
 			return nil
 		}
+		conn := buildConnectionProto(event.Metadata)
 		snapshots[event.ID] = connectionSnapshot{
-			uplink:   event.Metadata.Upload.Load(),
-			downlink: event.Metadata.Download.Load(),
+			uplink:   conn.UplinkTotal,
+			downlink: conn.DownlinkTotal,
 		}
 		return &ConnectionEvent{
 			Type:       ConnectionEventType_CONNECTION_EVENT_NEW,
 			Id:         event.ID.String(),
-			Connection: buildConnectionProto(event.Metadata),
+			Connection: conn,
 		}
 	case trafficcontrol.ConnectionEventClosed:
 		delete(snapshots, event.ID)
@@ -969,7 +971,7 @@ func (s *StartedService) buildTrafficUpdates(manager *trafficcontrol.Manager, sn
 			events = append(events, &ConnectionEvent{
 				Type:       ConnectionEventType_CONNECTION_EVENT_NEW,
 				Id:         metadata.ID.String(),
-				Connection: buildConnectionProto(metadata),
+				Connection: buildConnectionProtoWithTotals(metadata, currentUpload, currentDownload),
 			})
 			continue
 		}
@@ -1050,12 +1052,14 @@ func (s *StartedService) buildTrafficUpdates(manager *trafficcontrol.Manager, sn
 }
 
 func buildConnectionProto(metadata *trafficcontrol.TrackerMetadata) *Connection {
+	return buildConnectionProtoWithTotals(metadata, metadata.Upload.Load(), metadata.Download.Load())
+}
+
+func buildConnectionProtoWithTotals(metadata *trafficcontrol.TrackerMetadata, uplinkTotal, downlinkTotal int64) *Connection {
 	var rule string
 	if metadata.Rule != nil {
 		rule = metadata.Rule.String()
 	}
-	uplinkTotal := metadata.Upload.Load()
-	downlinkTotal := metadata.Download.Load()
 	var processInfo *ProcessInfo
 	if metadata.Metadata.ProcessInfo != nil {
 		processInfo = &ProcessInfo{
@@ -1068,7 +1072,7 @@ func buildConnectionProto(metadata *trafficcontrol.TrackerMetadata) *Connection 
 			processInfo.ProcessPath = metadata.Metadata.ProcessInfo.ProcessPaths[0]
 		}
 	}
-	return &Connection{
+	conn := &Connection{
 		Id:            metadata.ID.String(),
 		Inbound:       metadata.Metadata.Inbound,
 		InboundType:   metadata.Metadata.InboundType,
@@ -1077,7 +1081,6 @@ func buildConnectionProto(metadata *trafficcontrol.TrackerMetadata) *Connection 
 		Source:        metadata.Metadata.Source.String(),
 		Destination:   metadata.Metadata.Destination.String(),
 		Domain:        metadata.ConnectionDomain(),
-		SniffHost:     metadata.Metadata.SniffHost,
 		Protocol:      metadata.Metadata.Protocol,
 		User:          metadata.Metadata.User,
 		FromOutbound:  metadata.Metadata.Outbound,
@@ -1090,6 +1093,15 @@ func buildConnectionProto(metadata *trafficcontrol.TrackerMetadata) *Connection 
 		ChainList:     metadata.Chain,
 		ProcessInfo:   processInfo,
 	}
+	if metadata.Metadata.SniffHost != "" {
+		conn.SniffHost = &metadata.Metadata.SniffHost
+	}
+	if metadata.LogID != nil {
+		conn.LogId = &metadata.LogID.ID
+		createdAt := metadata.LogID.CreatedAt.UnixMilli()
+		conn.LogCreatedAt = &createdAt
+	}
+	return conn
 }
 
 func (s *StartedService) CloseConnection(ctx context.Context, request *CloseConnectionRequest) (*emptypb.Empty, error) {

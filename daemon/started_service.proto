@@ -204,7 +204,9 @@ message Connection {
   repeated string chainList = 21;
   ProcessInfo processInfo = 22;
   // Fields added by this fork start at 1000, away from upstream numbering.
-  string sniffHost = 1000;
+  optional string sniffHost = 1000;
+  optional uint32 logId = 1001;
+  optional int64 logCreatedAt = 1002;
 }
 
 message ProcessInfo {
