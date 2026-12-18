@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/sagernet/sing-box/adapter"
+	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-tun"
 	"github.com/sagernet/sing/common"
 	"github.com/sagernet/sing/common/bufio"
@@ -18,6 +19,7 @@ import (
 
 type TrackerMetadata struct {
 	ID           uuid.UUID
+	LogID        *log.ID
 	Metadata     adapter.InboundContext
 	CreatedAt    time.Time
 	ClosedAt     time.Time
@@ -46,7 +48,7 @@ func (t TrackerMetadata) ConnectionDomain() string {
 func (m *Manager) RoutedConnection(ctx context.Context, conn net.Conn, metadata adapter.InboundContext, matchedRule adapter.Rule, matchOutbound adapter.Outbound) net.Conn {
 	upload := new(atomic.Int64)
 	download := new(atomic.Int64)
-	trackerMetadata := m.newTrackerMetadata(metadata, matchedRule, matchOutbound, upload, download)
+	trackerMetadata := m.newTrackerMetadata(ctx, metadata, matchedRule, matchOutbound, upload, download)
 	trafficCounters := m.trafficCounters(trackerMetadata)
 	uploadCounters := []*atomic.Int64{upload}
 	downloadCounters := []*atomic.Int64{download}
@@ -66,7 +68,7 @@ func (m *Manager) RoutedConnection(ctx context.Context, conn net.Conn, metadata 
 func (m *Manager) RoutedPacketConnection(ctx context.Context, conn N.PacketConn, metadata adapter.InboundContext, matchedRule adapter.Rule, matchOutbound adapter.Outbound) N.PacketConn {
 	upload := new(atomic.Int64)
 	download := new(atomic.Int64)
-	trackerMetadata := m.newTrackerMetadata(metadata, matchedRule, matchOutbound, upload, download)
+	trackerMetadata := m.newTrackerMetadata(ctx, metadata, matchedRule, matchOutbound, upload, download)
 	trafficCounters := m.trafficCounters(trackerMetadata)
 	uploadCounters := []*atomic.Int64{upload}
 	downloadCounters := []*atomic.Int64{download}
@@ -84,7 +86,7 @@ func (m *Manager) RoutedPacketConnection(ctx context.Context, conn N.PacketConn,
 }
 
 func (m *Manager) RoutedFlow(ctx context.Context, metadata adapter.InboundContext, matchedRule adapter.Rule, matchOutbound adapter.Outbound) tun.FlowTracker {
-	trackerMetadata := m.newTrackerMetadata(metadata, matchedRule, matchOutbound, new(atomic.Int64), new(atomic.Int64))
+	trackerMetadata := m.newTrackerMetadata(ctx, metadata, matchedRule, matchOutbound, new(atomic.Int64), new(atomic.Int64))
 	return &flowTracker{
 		metadata:        trackerMetadata,
 		manager:         m,
@@ -92,12 +94,17 @@ func (m *Manager) RoutedFlow(ctx context.Context, metadata adapter.InboundContex
 	}
 }
 
-func (m *Manager) newTrackerMetadata(metadata adapter.InboundContext, matchedRule adapter.Rule, matchOutbound adapter.Outbound, upload *atomic.Int64, download *atomic.Int64) TrackerMetadata {
+func (m *Manager) newTrackerMetadata(ctx context.Context, metadata adapter.InboundContext, matchedRule adapter.Rule, matchOutbound adapter.Outbound, upload *atomic.Int64, download *atomic.Int64) TrackerMetadata {
 	id, _ := uuid.NewV4()
 	chain := common.Map(metadata.OutboundChain, adapter.Outbound.Tag)
 	slices.Reverse(chain)
 	outbound := metadata.OutboundChain[len(metadata.OutboundChain)-1]
+	var logID *log.ID
+	if value, loaded := log.IDFromContext(ctx); loaded {
+		logID = &value
+	}
 	return TrackerMetadata{
+		LogID:        logID,
 		ID:           id,
 		Metadata:     metadata,
 		CreatedAt:    time.Now(),
