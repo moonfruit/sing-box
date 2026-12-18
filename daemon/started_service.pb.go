@@ -1290,7 +1290,9 @@ type Connection struct {
 	ChainList     []string               `protobuf:"bytes,21,rep,name=chainList,proto3" json:"chainList,omitempty"`
 	ProcessInfo   *ProcessInfo           `protobuf:"bytes,22,opt,name=processInfo,proto3" json:"processInfo,omitempty"`
 	// Fields added by this fork start at 1000, away from upstream numbering.
-	SniffHost     string `protobuf:"bytes,1000,opt,name=sniffHost,proto3" json:"sniffHost,omitempty"`
+	SniffHost     *string `protobuf:"bytes,1000,opt,name=sniffHost,proto3,oneof" json:"sniffHost,omitempty"`
+	LogId         *uint32 `protobuf:"varint,1001,opt,name=logId,proto3,oneof" json:"logId,omitempty"`
+	LogCreatedAt  *int64  `protobuf:"varint,1002,opt,name=logCreatedAt,proto3,oneof" json:"logCreatedAt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1480,10 +1482,24 @@ func (x *Connection) GetProcessInfo() *ProcessInfo {
 }
 
 func (x *Connection) GetSniffHost() string {
-	if x != nil {
-		return x.SniffHost
+	if x != nil && x.SniffHost != nil {
+		return *x.SniffHost
 	}
 	return ""
+}
+
+func (x *Connection) GetLogId() uint32 {
+	if x != nil && x.LogId != nil {
+		return *x.LogId
+	}
+	return 0
+}
+
+func (x *Connection) GetLogCreatedAt() int64 {
+	if x != nil && x.LogCreatedAt != nil {
+		return *x.LogCreatedAt
+	}
+	return 0
 }
 
 type ProcessInfo struct {
@@ -11590,7 +11606,7 @@ const file_daemon_started_service_proto_rawDesc = "" +
 	"\bclosedAt\x18\x06 \x01(\x03R\bclosedAt\"Y\n" +
 	"\x10ConnectionEvents\x12/\n" +
 	"\x06events\x18\x01 \x03(\v2\x17.daemon.ConnectionEventR\x06events\x12\x14\n" +
-	"\x05reset\x18\x02 \x01(\bR\x05reset\"\xb4\x05\n" +
+	"\x05reset\x18\x02 \x01(\bR\x05reset\"\xa8\x06\n" +
 	"\n" +
 	"Connection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
@@ -11615,8 +11631,14 @@ const file_daemon_started_service_proto_rawDesc = "" +
 	"\boutbound\x18\x13 \x01(\tR\boutbound\x12\"\n" +
 	"\foutboundType\x18\x14 \x01(\tR\foutboundType\x12\x1c\n" +
 	"\tchainList\x18\x15 \x03(\tR\tchainList\x125\n" +
-	"\vprocessInfo\x18\x16 \x01(\v2\x13.daemon.ProcessInfoR\vprocessInfo\x12\x1d\n" +
-	"\tsniffHost\x18\xe8\a \x01(\tR\tsniffHost\"\xa5\x01\n" +
+	"\vprocessInfo\x18\x16 \x01(\v2\x13.daemon.ProcessInfoR\vprocessInfo\x12\"\n" +
+	"\tsniffHost\x18\xe8\a \x01(\tH\x00R\tsniffHost\x88\x01\x01\x12\x1a\n" +
+	"\x05logId\x18\xe9\a \x01(\rH\x01R\x05logId\x88\x01\x01\x12(\n" +
+	"\flogCreatedAt\x18\xea\a \x01(\x03H\x02R\flogCreatedAt\x88\x01\x01B\f\n" +
+	"\n" +
+	"_sniffHostB\b\n" +
+	"\x06_logIdB\x0f\n" +
+	"\r_logCreatedAt\"\xa5\x01\n" +
 	"\vProcessInfo\x12\x1c\n" +
 	"\tprocessId\x18\x01 \x01(\rR\tprocessId\x12\x16\n" +
 	"\x06userId\x18\x02 \x01(\x05R\x06userId\x12\x1a\n" +
@@ -12992,6 +13014,7 @@ func file_daemon_started_service_proto_init() {
 		return
 	}
 	file_daemon_started_service_proto_msgTypes[3].OneofWrappers = []any{}
+	file_daemon_started_service_proto_msgTypes[22].OneofWrappers = []any{}
 	file_daemon_started_service_proto_msgTypes[39].OneofWrappers = []any{
 		(*TailscaleSSHClientMessage_Start)(nil),
 		(*TailscaleSSHClientMessage_Input)(nil),
