@@ -172,7 +172,7 @@ func connectionFromGRPC(conn *daemon.Connection) *Connection {
 		Source:             conn.Source,
 		Destination:        conn.Destination,
 		Domain:             conn.Domain,
-		SniffHost:          conn.SniffHost,
+		SniffHost:          conn.GetSniffHost(),
 		DisplayDestination: connectionDisplayDestination(conn.Destination, conn.Domain),
 		Protocol:           conn.Protocol,
 		User:               conn.User,
