@@ -97,6 +97,21 @@ TCP Keep alive options.
 For extended features
 
 - Providers: [中文](https://ref1nd.github.io/sing-box-docs/zh-Hans/docs/configuration/provider/), [English](https://ref1nd.github.io/sing-box-docs/en/docs/configuration/provider/)
+- Tailscale Serve: [中文](docs/tailscale-serve.zh.md), [English](docs/tailscale-serve.md)
+
+## Clash API: DNS query extension / DNS 查询扩展
+
+`GET /dns/query?name=example.com&type=A&skip-fake-ip=true` skips DNS routing rules that select a fake-IP server; other DNS routing rules still apply. If the explicitly selected or final fallback server is fake-IP, the query fails instead of returning a fake address.
+
+`skip-fake-ip` is an optional boolean. Omitting it or setting it to `false` preserves normal behavior. When enabled, successful responses include `"SkipFakeIP": true`; clients must check this field because older versions ignore unknown query parameters. Invalid boolean values return HTTP 400.
+
+This is a fork-specific extension, not a standard Clash API parameter. The resolved address may differ from the address used by a remote proxy server.
+
+上述请求会跳过选择 fake-IP DNS 服务器的规则，其他 DNS 路由规则仍然生效。如果显式指定或最终兜底的 DNS 服务器是 fake-IP，查询将失败，不会返回假地址。
+
+`skip-fake-ip` 是可选布尔参数。省略或设为 `false` 时保持普通查询行为。启用后，成功响应包含 `"SkipFakeIP": true`；客户端必须检查该字段，因为旧版本会忽略未知查询参数。非法布尔值返回 HTTP 400。
+
+这是本 fork 的扩展，不是标准 Clash API 参数。解析得到的地址不一定是远端代理服务器实际使用的地址。
 
 ## License
 

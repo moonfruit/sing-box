@@ -71,6 +71,7 @@ type Connection struct {
 	Source             string
 	Destination        string
 	Domain             string
+	SniffHost          string
 	DisplayDestination string
 	Protocol           string
 	User               string
@@ -171,6 +172,7 @@ func connectionFromGRPC(conn *daemon.Connection) *Connection {
 		Source:             conn.Source,
 		Destination:        conn.Destination,
 		Domain:             conn.Domain,
+		SniffHost:          conn.GetSniffHost(),
 		DisplayDestination: connectionDisplayDestination(conn.Destination, conn.Domain),
 		Protocol:           conn.Protocol,
 		User:               conn.User,
