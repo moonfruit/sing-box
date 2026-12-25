@@ -569,10 +569,16 @@ func (d *DefaultDialer) WatchUDPEgress(network string, logger logger.Logger, add
 }
 
 func (d *DefaultDialer) udpEgressOptions(network string, logger logger.Logger) tun.UDPEgressOptions {
+	memberControl := d.UDPListenerBaseControl()
+	if C.IsLinux && !C.IsAndroid {
+		// sing-tun already binds each member to its interface. A second
+		// bind on Linux requires CAP_NET_RAW even for the same interface.
+		memberControl = d.udpListener.Control
+	}
 	return tun.UDPEgressOptions{
 		Logger:           logger,
 		Network:          network,
-		Control:          d.UDPListenerBaseControl(),
+		Control:          memberControl,
 		InterfaceFinder:  d.networkManager.InterfaceFinder(),
 		InterfaceMonitor: d.networkManager.InterfaceMonitor(),
 		IsExempt: func() bool {
