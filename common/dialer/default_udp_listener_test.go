@@ -26,6 +26,30 @@ func (*stubNilMonitorNetworkManager) InterfaceMonitor() tun.DefaultInterfaceMoni
 func (*stubNilMonitorNetworkManager) InterfaceFinder() control.InterfaceFinder      { return nil }
 func (*stubNilMonitorNetworkManager) AutoRedirectOutputMark() uint32                { return 0 }
 
+func TestUDPEgressMemberSkipsSecondInterfaceBind(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("Linux interface binding")
+	}
+	var baseCalls, bindCalls int
+	d := &DefaultDialer{
+		networkManager: &stubNilMonitorNetworkManager{},
+		udpListener: net.ListenConfig{Control: func(string, string, syscall.RawConn) error {
+			baseCalls++
+			return nil
+		}},
+		autoDetectBindFunc: func(string, string, syscall.RawConn) error {
+			bindCalls++
+			return nil
+		},
+	}
+	require.NoError(t, d.UDPListenerBaseControl()("udp4", "0.0.0.0:0", nil))
+	require.Equal(t, 1, bindCalls)
+	member := d.udpEgressOptions("udp4", logger.NOP())
+	require.NoError(t, member.Control("udp4", "192.0.2.1:1234", nil))
+	require.Equal(t, 2, baseCalls)
+	require.Equal(t, 1, bindCalls)
+}
+
 func TestDefaultDialerListenUDPSkipsEgressWithoutMonitor(t *testing.T) {
 	d := &DefaultDialer{
 		networkManager:     &stubNilMonitorNetworkManager{},
