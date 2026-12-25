@@ -59,8 +59,9 @@ jobs:
         run: |
           go test -tags with_ebpf \
             ./adapter ./common/dialer ./common/listener ./common/udpio ./internal/ebpfcleanup ./protocol/ebpf ./protocol/ikev2 ./protocol/openvpn ./daemon ./cmd/sing-box
-          # The root package's Compatible fallback test constructs a WireGuard endpoint.
-          go test -tags with_ebpf,with_wireguard .
+          # Root tests construct WireGuard endpoints and use MASQUE over HTTP/2.
+          # Go 1.27 needs extended CONNECT enabled here without the release badlinkname tag.
+          GODEBUG=http2xconnect=1 go test -tags with_ebpf,with_wireguard .
           go test -run '^$' -tags with_ebpf,with_gvisor,with_tailscale ./protocol/tailscale
 
       # sing-ebpf carries the generated objects, verifier checks, map layout
