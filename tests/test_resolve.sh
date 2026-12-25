@@ -77,7 +77,7 @@ rm -rf "$d"
 
 # Important-7：git add -A 会把模型顺手留下的未跟踪文件一并收拢进 patch 提交，
 # 三道闸门都不检查文件清单。add -A 前必须先把 git status 快照记进 RESOLVE_LOG，
-# 让审查者（review-pr.sh 会把整份日志贴进 PR 正文）事后能看出多带了什么。
+# 让审查者通过完整报告看出多带了什么。
 d=$(mktemp -d); start_conflict "$d"
 log=$(mktemp)
 assert_ok "解决成功（模型顺手留下未跟踪草稿）" bash -c \

@@ -112,7 +112,7 @@ gate_test() {
 # newly_touched <new_base> <prev_target> <cur_base>
 # 相对上一版 patch 新触及的文件。仅作报告，不作闸门 —— 硬性限制文件集会误杀
 # 「上游 API 变更导致 patch 必须适配新文件」这类合法解法。
-# 调用方（review-pr.sh 的 pr_body）保证 prev_target 非空；该基点尚无上一版时
+# 调用方（review-pr.sh 的 review_markdown）保证 prev_target 非空；该基点尚无上一版时
 # 它根本不会调用本函数。
 newly_touched() {
   local new_base=$1 prev_target=$2 cur_base=$3
@@ -153,7 +153,7 @@ resolve_conflicts() {
 
     # git add -A 前把工作树状态记进日志：它会把模型留下的任何未跟踪文件一并
     # 收拢进 patch 提交，三道闸门都不检查文件清单，这份快照是唯一能让审查者
-    # （见 review-pr.sh 的 pr_body，超长报告作为 Actions 产物保存）事后看出「这次
+    # （完整日志随审查报告上传到 Actions）事后看出「这次
     # 解决顺手带了什么」的地方。
     {
       printf '\n### git status（git add -A 前）\n\n```\n'
