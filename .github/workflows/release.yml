@@ -220,6 +220,8 @@ jobs:
           GH_TOKEN:     ${{ github.token }}
           GH_PAT:       ${{ secrets.GH_PAT }}
           BARK_URL:     ${{ secrets.BARK_URL }}
+          REVIEW_REPORT: ${{ runner.temp }}/review.md
+          RUN_URL:       ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           CUR_BASE:     ${{ needs.detect.outputs.cur_base }}
           BASE:         ${{ needs.detect.outputs.base }}
           TARGET:       ${{ needs.detect.outputs.target }}
@@ -234,6 +236,14 @@ jobs:
           git_auth_clear
           bark "冲突已自动解决，待审查" "${TARGET}：在 PR 内评论 /ship 放行" "$url"
           echo "notified=review-pr" >> "$GITHUB_OUTPUT"
+
+      - name: 保存超长的审查报告
+        if: "!cancelled() && steps.resolve.outcome == 'success'"
+        uses: actions/upload-artifact@v7
+        with:
+          name: review-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review.md
+          if-no-files-found: ignore
 
       # 中止单独成步：上一步必须成功结束，notified 这个 output 才会被记录下来，
       # notify-failure 才能据此把「有意中止」与「真失败」区分开。

@@ -48,4 +48,32 @@ assert_fail "解决日志为空时 pr_body 拒绝生成正文" bash -c \
    && pr_body v1.0-reF1nd v1.1-reF1nd '$prev' v1.1-reF1nd-moonfruit '$empty_log'"
 rm -f "$empty_log"
 
+# beta.6 的 range-diff 本身就超过 GitHub 的 65536 字符上限。
+report="$d/.git/review.md"
+render_review() (
+  cd "$d"
+  . "$HERE/../scripts/review-pr.sh"
+  REVIEW_REPORT="$report" RUN_URL=https://example.org/run/172 \
+    pr_body v1.0-reF1nd v1.1-reF1nd "$1" v1.1-reF1nd-moonfruit "$log_file"
+)
+printf 'long-diff-%070000d\n' 1 >> "$d/app.go"
+git -C "$d" commit --amend -qam 'personal patch'
+body=$(render_review "$prev")
+assert_ok "超长 range-diff 的正文符合上限" test "$(printf '%s\n' "$body" | wc -c)" -le 65536
+assert_contains "$body" "personal patch" "保留提交对照"
+assert_contains "$body" "我把两侧改动合并了。" "优先保留解决说明"
+assert_contains "$body" "https://example.org/run/172" "附上完整报告的下载入口"
+assert_contains "$body" "/ship" "缩短后仍可放行"
+assert_ok "完整报告保留原始差异" grep -q 'long-diff-' "$report"
+
+# 即使没有可精简的 range-diff，单独一份超长的多字节日志也必须能开 PR。
+printf '超长日志🚀%.0s' {1..18000} > "$log_file"
+printf '日志末尾\n' >> "$log_file"
+body=$(render_review "")
+assert_ok "超长日志的正文符合上限" test "$(printf '%s\n' "$body" | wc -c)" -le 65536
+assert_contains "$body" "v1.1-reF1nd-moonfruit" "精简正文保留目标版本"
+assert_contains "$body" "git rebase --onto" "精简正文保留接管命令"
+assert_contains "$body" "/ship" "精简正文保留放行说明"
+assert_ok "完整报告保留多字节日志末尾" grep -q '🚀日志末尾' "$report"
+
 rm -rf "$d" "$log_file"

@@ -31,21 +31,49 @@ resolved_prev_target() {
 # pr_body <cur_base> <new_base> <prev_target> <target> <resolution-log>
 pr_body() {
   local cur=$1 new=$2 prev=$3 target=$4 logfile=$5
-  local rangediff newfiles
+  # 按字节保守计数，包含末尾换行。始终整段替换，避免截断 UTF-8 或 Markdown。
+  local LC_ALL=C
+  local rangediff newfiles resolution body report link
+  local -r limit=65536
   [[ -s "$logfile" ]] || die "解决日志为空，拒绝生成审查 PR 正文：${logfile}"
+  resolution=$(cat "$logfile")
   if [[ -n "$prev" ]]; then
-    rangediff=$(git range-diff "$cur..$prev" "$new..HEAD" 2>&1 || true)
+    rangediff=$(git range-diff --no-color "$cur..$prev" "$new..HEAD" 2>&1 || true)
     newfiles=$(newly_touched "$new" "$prev" "$cur" || true)
   else
     rangediff='（该基点下没有上一版 patch，无从比较）'
     newfiles=
   fi
 
+  body=$(render_pr_body "$cur" "$new" "$target" "$newfiles" "$resolution" "$rangediff")
+  if (( ${#body} + 1 > limit )); then
+    report=${REVIEW_REPORT:-"$logfile.review.md"}
+    printf '%s\n' "$body" > "$report" || die "无法保存完整报告"
+    link="完整报告见 \`${report}\`。"
+    if [[ -n "${RUN_URL:-}" ]]; then
+      link="请从 [Actions 运行记录](${RUN_URL}) 下载完整报告 \`review-${GITHUB_RUN_ATTEMPT:-1}\`。"
+    fi
+    if [[ -n "$prev" ]]; then
+      rangediff=$(git range-diff --no-color --no-patch "$cur..$prev" "$new..HEAD") || rangediff='见完整报告'
+    fi
+    body=$(render_pr_body "$cur" "$new" "$target" "$newfiles" "$resolution" "$rangediff" "$link")
+    if (( ${#body} + 1 > limit )); then
+      body=$(render_pr_body "$cur" "$new" "$target" '见完整报告' '见完整报告' '见完整报告' "$link")
+    fi
+  fi
+  (( ${#body} + 1 <= limit )) || die "审查 PR 正文仍超过 GitHub 长度上限"
+  printf '%s\n' "$body"
+}
+
+render_pr_body() {
+  local cur=$1 new=$2 target=$3 newfiles=$4 resolution=$5 rangediff=$6 note=${7:-}
   cat <<BODY
 自动解决 rebase 冲突的结果，等待审查。
 
 **基点变更：** \`${cur}\` → \`${new}\`
-**目标 tag：** \`${target}\`
+**目标 tag：** \`${target}\`${note:+
+
+正文过长，以下为精简版。$note}
 
 ### 本次解决相对上一版新触及的文件
 
@@ -53,7 +81,7 @@ ${newfiles:-（无）}
 
 ### Pi 的解决说明
 
-$(cat "$logfile")
+${resolution}
 
 ### range-diff（patch 相对上一版的变化）
 
