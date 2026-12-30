@@ -128,24 +128,35 @@ func TestServeProfilePersistence(t *testing.T) {
 }
 
 func TestServeWebConnection(t *testing.T) {
+	const serveHost = "node.example.ts.net"
 	backendProtocols := new(http.Protocols)
 	backendProtocols.SetHTTP1(true)
 	backendProtocols.SetUnencryptedHTTP2(true)
 	backend := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Backend-Host", r.Host)
+		for _, key := range []string{"X-Forwarded-Host", "X-Forwarded-Proto", "X-Forwarded-For"} {
+			w.Header().Set(key, r.Header.Get(key))
+		}
 		_, _ = io.WriteString(w, r.Proto+" "+r.URL.Path+" "+r.Header.Get("Tailscale-User-Login"))
 	}))
 	backend.Config.Protocols = backendProtocols
 	backend.Start()
 	defer backend.Close()
-	for _, proto := range []string{"http", "https"} {
-		t.Run(proto, func(t *testing.T) {
+	for _, test := range []struct {
+		name, proto, host, contentType, backendProto string
+	}{
+		{"http", "http", serveHost, "application/grpc", "HTTP/1.1"},
+		{"https", "https", serveHost + ":8443", "application/x-www-form-urlencoded", "HTTP/1.1"},
+		{"https-grpc", "https", serveHost + ":8443", "application/grpc", "HTTP/2.0"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
 			ep := &Endpoint{controlDialer: N.SystemDialer, startup: endpoint.NewStartupCoordinator("serve-test")}
 			listener, err := net.Listen("tcp", "127.0.0.1:0")
 			require.NoError(t, err)
 			defer listener.Close()
 			var tlsConfig *tls.Config
 			var transport http.RoundTripper = http.DefaultTransport
-			if proto == "https" {
+			if test.proto == "https" {
 				fixture := httptest.NewTLSServer(nil)
 				defer fixture.Close()
 				tlsConfig = fixture.TLS.Clone()
@@ -157,15 +168,17 @@ func TestServeWebConnection(t *testing.T) {
 				conn, err := listener.Accept()
 				if err == nil {
 					defer conn.Close()
-					err = ep.serveWebConnection(t.Context(), conn, []option.TailscaleServeRule{{Path: "/app/", Proxy: backend.URL}}, "127.0.0.1", tlsConfig)
+					err = ep.serveWebConnection(t.Context(), conn, []option.TailscaleServeRule{{Path: "/app/", Proxy: backend.URL}}, serveHost, tlsConfig)
 				}
 				done <- err
 			}()
 			client := &http.Client{Transport: transport, Timeout: 5 * time.Second}
 			defer client.CloseIdleConnections()
-			request, err := http.NewRequestWithContext(context.Background(), "GET", proto+"://"+listener.Addr().String()+"/app/token", nil)
+			url := test.proto + "://" + listener.Addr().String() + "/app/token"
+			request, err := http.NewRequestWithContext(context.Background(), "POST", url, nil)
 			require.NoError(t, err)
-			request.Header.Set("Content-Type", "application/grpc")
+			request.Host = test.host
+			request.Header.Set("Content-Type", test.contentType)
 			request.Header.Set("Tailscale-User-Login", "untrusted")
 			response, err := client.Do(request)
 			require.NoError(t, err)
@@ -173,13 +186,15 @@ func TestServeWebConnection(t *testing.T) {
 			response.Body.Close()
 			require.NoError(t, err)
 			require.Equal(t, http.StatusOK, response.StatusCode)
-			if proto == "https" {
-				require.Equal(t, "HTTP/2.0 /token ", string(body))
+			require.Equal(t, test.backendProto+" /token ", string(body))
+			require.Equal(t, test.host, response.Header.Get("X-Forwarded-Host"))
+			require.Equal(t, test.proto, response.Header.Get("X-Forwarded-Proto"))
+			require.Equal(t, "127.0.0.1", response.Header.Get("X-Forwarded-For"))
+			require.Equal(t, test.host, response.Header.Get("X-Backend-Host"))
+			if test.proto == "https" {
 				require.Equal(t, 2, response.ProtoMajor)
-			} else {
-				require.Equal(t, "HTTP/1.1 /token ", string(body))
 			}
-			request, err = http.NewRequestWithContext(t.Context(), "GET", proto+"://"+listener.Addr().String()+"/app/token", nil)
+			request, err = http.NewRequestWithContext(t.Context(), "GET", url, nil)
 			require.NoError(t, err)
 			request.Host = "unrelated.example"
 			response, err = client.Do(request)

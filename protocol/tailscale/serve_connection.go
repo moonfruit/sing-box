@@ -113,6 +113,7 @@ func (t *Endpoint) serveWebConnection(ctx context.Context, conn net.Conn, rules 
 						}
 					}
 					r.SetURL(target)
+					r.Out.Host = r.In.Host
 					r.SetXForwarded()
 				},
 			}
