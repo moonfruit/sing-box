@@ -28,6 +28,7 @@ type failingLifecyclePlatform struct {
 	selfBypass     *commonEBPF.SelfBypass
 }
 
+func (*failingLifecyclePlatform) UsePlatformNetworkInterfaces() bool       { return false }
 func (*failingLifecyclePlatform) UsePlatformDefaultInterfaceMonitor() bool { return false }
 func (*failingLifecyclePlatform) UnderNetworkExtension() bool              { return false }
 func (*failingLifecyclePlatform) UsePlatformConnectionOwnerFinder() bool   { return false }
